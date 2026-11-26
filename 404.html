@@ -10,14 +10,106 @@
 <!-- GitHub Pages serves this for every missing path, /ar/… included, from any depth:
      every URL here is root-absolute for that reason. -->
 <link rel="stylesheet" href="/styles.css">
+<!-- The Invite link (#984): https://hekta.money/i/<code> has no file behind it, so Pages
+     answers it with this page (status 404: static Pages has no rewrite). The phone with
+     Hekta never gets here, because /.well-known/apple-app-site-association hands /i/* to
+     the app. Everyone else does, and the script at the end draws the Invite instead of
+     the not-found text. Without JS, or on any other path, the page is today's 404. -->
+<style>
+.invite { text-align: center; padding-block: var(--s8) var(--s9); }
+.invite .eyebrow { margin-block-end: var(--s5); }
+.invite__code { display: inline-block; font-size: clamp(36px, 11vw, 76px); }
+.invite__code .flap__line { flex-wrap: nowrap; justify-content: center; }
+.invite__block { max-inline-size: 34em; margin: var(--s7) auto 0; }
+.invite__block + .invite__block { border-block-start: 1px solid var(--rule); padding-block-start: var(--s7); }
+.invite__lede { margin: 0; font-size: clamp(19px, 2vw, 22px); font-weight: 600; }
+.invite__open {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-block-size: 50px; padding: 12px 28px; margin-block-start: var(--s5);
+  background: var(--accent-fill); color: #fff; border-radius: 12px;
+  font-weight: 600; text-decoration: none;
+}
+.invite__open:hover { background: var(--accent); }
+.invite__door { margin: var(--s5) 0 0; color: var(--ink-2); }
+.invite__door b { color: var(--ink); font-weight: 600; }
+.invite__note { margin: var(--s3) 0 0; font-size: 14px; color: var(--ink-3); }
+</style>
 </head>
 <body>
+<div class="stage" id="invite-stage" aria-hidden="true" hidden></div>
 <div class="page">
-<main id="main" class="wrap close-band">
+<main id="notfound" class="wrap close-band">
   <h1 class="flap"><span class="flap__line">404</span></h1>
   <p class="close-band__link">This page does not exist. <a href="/">Go to hekta.money &#8594;</a></p>
   <p class="close-band__link" lang="ar" dir="rtl">هذه الصفحة غير موجودة. <a href="/ar/">اذهب إلى الصفحة الرئيسية &#8592;</a></p>
 </main>
+<div id="invite" hidden>
+  <header class="wrap masthead">
+    <a class="wordmark" href="/" style="text-decoration:none"><svg class="mark" width="26" height="26" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="228" fill="#0A84FF"/><g fill="#fff"><rect x="214" y="317" width="195" height="493" rx="66"/><rect x="616" y="203" width="194" height="607" rx="66"/><rect x="404" y="466" width="216" height="172"/></g></svg>Hekta</a>
+  </header>
+  <main class="wrap invite">
+    <p class="eyebrow">Invite <span aria-hidden="true">·</span> <span lang="ar">دعوة</span></p>
+    <h1 class="flap invite__code" data-code dir="ltr"></h1>
+    <section class="invite__block" data-lang="en" lang="en" dir="ltr">
+      <p class="invite__lede">You have an invite to Hekta.</p>
+      <a class="invite__open" data-open href="hekta://i/">Open in Hekta</a>
+      <p class="invite__door">Or open Hekta, go to <b>People</b> &#8594; <b>Have an invite code?</b> and type this code.</p>
+      <p class="invite__note">The invite opens in the Hekta app on iPhone.</p>
+    </section>
+    <section class="invite__block" data-lang="ar" lang="ar" dir="rtl">
+      <p class="invite__lede">وصلتك دعوة إلى هكتا.</p>
+      <a class="invite__open" data-open href="hekta://i/">افتح في هكتا</a>
+      <p class="invite__door">أو افتح هكتا، ثم <b>الناس</b> &#8592; <b>معك رمز دعوة؟</b> واكتب هذا الرمز.</p>
+      <p class="invite__note">تُفتح الدعوة في تطبيق هكتا على الآيفون.</p>
+    </section>
+  </main>
 </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  // CONTRACT U: the code is 8 characters of ABCDEFGHJKLMNPQRSTUVWXYZ23456789. The page
+  // is looser on purpose (any case, a typed hyphen, 4 to 16): the app checks the code,
+  // the page only shows it. Anything else, a deeper path included, stays a 404.
+  var match = /^\/i\/([A-Za-z0-9-]{4,16})\/?$/.exec(window.location.pathname);
+  if (!match) return;
+  var code = match[1].replace(/-/g, '').toUpperCase();
+  if (code.length < 4) return;
+  var spoken = code.length === 8 ? code.slice(0, 4) + ' ' + code.slice(4) : code;
+
+  // The code on the board: one flap cell per character, the halves split by a gap.
+  var board = document.querySelector('[data-code]');
+  var line = document.createElement('span');
+  line.className = 'flap__line';
+  line.setAttribute('aria-hidden', 'true');
+  spoken.split('').forEach(function (ch) {
+    var cell = document.createElement('span');
+    cell.className = 'flap__cell' + (ch === ' ' ? ' flap__cell--space' : '');
+    var glyph = document.createElement('span');
+    glyph.className = 'flap__glyph';
+    glyph.textContent = ch;
+    cell.appendChild(glyph);
+    line.appendChild(cell);
+  });
+  board.appendChild(line);
+  board.setAttribute('aria-label', spoken);
+
+  // hekta://, not https: a link back to this same domain does not reopen the app.
+  var open = document.querySelectorAll('a[data-open]');
+  for (var i = 0; i < open.length; i++) open[i].setAttribute('href', 'hekta://i/' + code);
+
+  // Both languages, the one the browser prefers first. Never a redirect (the site's rule).
+  var lang = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+  if (/^ar\b/i.test(lang)) {
+    var ar = document.querySelector('#invite [data-lang="ar"]');
+    ar.parentNode.insertBefore(ar, document.querySelector('#invite [data-lang="en"]'));
+  }
+
+  document.title = 'Invite — Hekta';
+  document.getElementById('notfound').hidden = true;
+  document.getElementById('invite').hidden = false;
+  document.getElementById('invite-stage').hidden = false;
+})();
+</script>
 </body>
 </html>
